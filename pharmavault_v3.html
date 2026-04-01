@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PharmaVault — B.Pharm & D.Pharm Study Hub</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#04100e;--surface:#081a16;--card:#0c2219;--border:rgba(0,210,120,0.13);
+  --green:#00d478;--teal:#00c4a7;--amber:#f5a623;--red:#ff5555;
+  --white:#f0faf5;--muted:#5a8070;--gold:#ffd700;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--white);overflow-x:hidden;min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,120,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,120,.025) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0}
+
+/* ── OVERLAY BASE ── */
+.overlay{display:none;position:fixed;inset:0;z-index:9000;background:rgba(4,16,14,.96);backdrop-filter:blur(18px);align-items:center;justify-content:center;padding:1rem}
+.overlay.show{display:flex}
+.modal-box{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:2.4rem;width:100%;max-width:500px;max-height:92vh;overflow-y:auto;position:relative;animation:popIn .25s cubic-bezier(.34,1.56,.64,1) both}
+.modal-box h2{font-family:'Cormorant Garamond',serif;font-size:1.6rem;font-weight:700;margin-bottom:1.5rem;display:flex;align-items:center;gap:.6rem}
+@keyframes popIn{from{transform:scale(.88);opacity:0}to{transform:scale(1);opacity:1}}
+.modal-close{position:absolute;top:1rem;right:1rem;background:rgba(255,255,255,.07);border:none;color:var(--muted);width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.modal-close:hover{background:rgba(255,85,85,.2);color:var(--red)}
+
+/* ── FORM FIELDS ── */
+.field{margin-bottom:1rem}
+.field label{display:block;font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:.4rem}
+.field input,.field select,.field textarea{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:8px;padding:.7rem 1rem;color:var(--white);font-family:'Outfit',sans-serif;font-size:.9rem;outline:none;transition:border-color .2s}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--green)}
+.field textarea{resize:vertical;min-height:75px;line-height:1.6}
+.field select option{background:#0c2219}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+
+/* PDF upload area */
+.pdf-drop{border:2px dashed var(--border);border-radius:10px;padding:1.5rem;text-align:center;cursor:pointer;transition:all .2s;position:relative;background:rgba(0,212,120,.02)}
+.pdf-drop:hover,.pdf-drop.drag{border-color:var(--green);background:rgba(0,212,120,.06)}
+.pdf-drop input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.pdf-drop-icon{font-size:2rem;margin-bottom:.5rem}
+.pdf-drop-text{font-size:.82rem;color:var(--muted);line-height:1.5}
+.pdf-drop-text strong{color:var(--green);display:block;font-size:.9rem}
+.pdf-status{margin-top:.7rem;font-size:.78rem;padding:.5rem .9rem;border-radius:6px;display:none}
+.pdf-status.ok{display:block;background:rgba(0,212,120,.1);border:1px solid rgba(0,212,120,.25);color:var(--green)}
+.pdf-status.err{display:block;background:rgba(255,85,85,.1);border:1px solid rgba(255,85,85,.25);color:var(--red)}
+
+.btn-save{width:100%;background:var(--green);color:var(--bg);border:none;border-radius:8px;padding:.85rem;font-family:'Outfit',sans-serif;font-weight:700;font-size:.95rem;cursor:pointer;transition:all .2s;margin-top:.5rem}
+.btn-save:hover{background:#00f090;transform:translateY(-1px)}
+.btn-cancel-link{display:block;text-align:center;margin-top:.8rem;font-size:.82rem;color:var(--muted);cursor:pointer;transition:color .2s}
+.btn-cancel-link:hover{color:var(--white)}
+
+/* ── LOGIN MODAL ── */
+#loginBox{border-color:rgba(255,215,0,.2);box-shadow:0 0 60px rgba(255,215,0,.06)}
+.login-hint{text-align:center;margin-top:.9rem;font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--muted);letter-spacing:.06em;padding:.6rem;background:rgba(255,255,255,.03);border-radius:6px}
+.err-msg{background:rgba(255,85,85,.1);border:1px solid rgba(255,85,85,.3);border-radius:8px;padding:.65rem 1rem;font-size:.82rem;color:var(--red);margin-bottom:1rem;display:none}
+.err-msg.show{display:block}
+#loginSaveBtn{background:var(--gold);color:#111}
+#loginSaveBtn:hover{background:#ffe94d}
+
+/* ── NAV ── */
+nav{position:fixed;top:0;left:0;right:0;z-index:200;display:flex;align-items:center;justify-content:space-between;padding:1rem 3rem;background:rgba(4,16,14,.88);backdrop-filter:blur(20px);border-bottom:1px solid var(--border)}
+.nav-logo{font-family:'Cormorant Garamond',serif;font-size:1.7rem;font-weight:700;color:var(--white);text-decoration:none;display:flex;align-items:center;gap:.5rem}
+.logo-pill{background:var(--green);border-radius:8px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:1rem}
+.nav-logo span{color:var(--green)}
+.nav-links{display:flex;gap:.3rem;background:var(--surface);border:1px solid var(--border);border-radius:100px;padding:.3rem}
+.nav-link{font-family:'JetBrains Mono',monospace;font-size:.68rem;letter-spacing:.05em;text-decoration:none;padding:.4rem 1rem;border-radius:100px;color:var(--muted);transition:all .2s}
+.nav-link:hover,.nav-link.active{background:var(--green);color:var(--bg);font-weight:600}
+.nav-right{display:flex;align-items:center;gap:.8rem}
+.nbtn{font-size:.82rem;font-weight:600;padding:.5rem 1.2rem;border-radius:6px;border:none;cursor:pointer;text-decoration:none;transition:all .2s;font-family:'Outfit',sans-serif}
+.nbtn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
+.nbtn-ghost:hover{color:var(--white);border-color:var(--green)}
+.nbtn-green{background:var(--green);color:var(--bg)}
+.nbtn-green:hover{background:#00f090}
+#ownerBadge{display:none;align-items:center;gap:.4rem;font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--gold);background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.25);padding:.35rem .9rem;border-radius:100px;letter-spacing:.08em}
+#ownerBadge.show{display:flex}
+
+/* ── SEARCH BAR ── */
+.search-bar{position:relative;z-index:1;background:var(--surface);border-bottom:1px solid var(--border);padding:1.4rem 3rem;display:flex;gap:1rem;align-items:center;margin-top:62px}
+.search-bar input{flex:1;background:transparent;border:none;outline:none;font-family:'Outfit',sans-serif;font-size:.95rem;color:var(--white);caret-color:var(--green)}
+.search-bar input::placeholder{color:var(--muted)}
+.search-bar button{background:var(--green);color:var(--bg);border:none;padding:.55rem 1.4rem;border-radius:6px;font-weight:700;font-size:.85rem;cursor:pointer;transition:background .2s}
+.search-bar button:hover{background:#00f090}
+
+/* ── HERO ── */
+.hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:7rem 2rem 5rem;position:relative;z-index:1}
+.hero-tag{display:inline-flex;align-items:center;gap:.6rem;font-family:'JetBrains Mono',monospace;font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;color:var(--green);border:1px solid rgba(0,212,120,.3);background:rgba(0,212,120,.06);padding:.4rem 1.2rem;border-radius:100px;margin-bottom:1.8rem;animation:fadeUp .6s ease both}
+.dot-pulse{width:6px;height:6px;background:var(--green);border-radius:50%;animation:ping 2s infinite}
+@keyframes ping{75%,100%{transform:scale(2);opacity:0}}
+.hero h1{font-family:'Cormorant Garamond',serif;font-size:clamp(3rem,7vw,7rem);font-weight:700;line-height:1;letter-spacing:-.03em;max-width:860px;animation:fadeUp .7s ease .1s both}
+.hero h1 em{font-style:italic;color:var(--green);display:block}
+.hero h1 span{color:var(--teal);display:block}
+.hero p{margin-top:1.6rem;font-size:1rem;line-height:1.75;color:var(--muted);max-width:540px;animation:fadeUp .7s ease .2s both}
+.hero-badges{display:flex;gap:.8rem;margin-top:2rem;justify-content:center;flex-wrap:wrap;animation:fadeUp .7s ease .3s both}
+.hbadge{display:flex;align-items:center;gap:.4rem;font-size:.8rem;padding:.45rem 1rem;border-radius:8px;border:1px solid}
+.hb-b{background:rgba(0,196,167,.1);border-color:rgba(0,196,167,.3);color:var(--teal)}
+.hb-d{background:rgba(245,166,35,.1);border-color:rgba(245,166,35,.3);color:var(--amber)}
+.hb-f{background:rgba(0,212,120,.07);border-color:rgba(0,212,120,.25);color:var(--green)}
+.hero-btns{display:flex;gap:1rem;margin-top:2rem;justify-content:center;animation:fadeUp .7s ease .4s both}
+.btn-g{background:var(--green);color:var(--bg);padding:.85rem 2rem;border:none;border-radius:8px;font-size:.95rem;font-weight:700;cursor:pointer;text-decoration:none;transition:all .2s;box-shadow:0 0 24px rgba(0,212,120,.22)}
+.btn-g:hover{background:#00f090;transform:translateY(-2px)}
+.btn-o{background:transparent;color:var(--white);padding:.85rem 2rem;border:1px solid var(--border);border-radius:8px;font-size:.95rem;cursor:pointer;text-decoration:none;transition:all .2s}
+.btn-o:hover{border-color:var(--green);color:var(--green)}
+.hero-stats{display:flex;gap:3.5rem;margin-top:3.5rem;padding-top:2.5rem;border-top:1px solid var(--border);animation:fadeUp .7s ease .5s both}
+.st-n{font-family:'Cormorant Garamond',serif;font-size:2.4rem;font-weight:700;color:var(--green);line-height:1}
+.st-l{font-family:'JetBrains Mono',monospace;font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:.25rem}
+
+/* ── SECTIONS ── */
+section.sec{position:relative;z-index:1;padding:5rem 3rem}
+.sec-label{font-family:'JetBrains Mono',monospace;font-size:.62rem;letter-spacing:.18em;text-transform:uppercase;color:var(--green);margin-bottom:.6rem}
+.sec-title{font-family:'Cormorant Garamond',serif;font-size:clamp(1.9rem,3.8vw,3rem);font-weight:700;line-height:1.15;letter-spacing:-.02em}
+
+/* Tabs */
+.prog-tabs{display:flex;gap:.4rem;margin:2.2rem 0 1.8rem;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:.35rem;width:fit-content}
+.ptab{font-family:'JetBrains Mono',monospace;font-size:.75rem;font-weight:600;padding:.6rem 1.8rem;border-radius:8px;border:none;cursor:pointer;background:transparent;color:var(--muted);transition:all .2s;letter-spacing:.05em}
+.ptab.ab{background:var(--teal);color:var(--bg)}
+.ptab.ad{background:var(--amber);color:var(--bg)}
+.ptab:hover:not(.ab):not(.ad){color:var(--white)}
+.prog-cont{display:none}
+.prog-cont.active{display:block}
+
+/* Subject grid */
+.sub-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:1.2rem}
+.sub-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.5rem;text-decoration:none;color:var(--white);display:block;transition:all .25s;position:relative;overflow:hidden}
+.sub-card:hover{border-color:rgba(0,212,120,.3);background:#0d2b1e;transform:translateY(-3px);box-shadow:0 12px 36px rgba(0,0,0,.3)}
+.sub-card.dc:hover{border-color:rgba(245,166,35,.3);background:#1e1003}
+.sub-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:.9rem}
+.sub-icon{font-size:1.9rem;width:48px;height:48px;background:rgba(255,255,255,.04);border-radius:10px;display:flex;align-items:center;justify-content:center}
+.yr-tag{font-family:'JetBrains Mono',monospace;font-size:.58rem;letter-spacing:.08em;padding:.22rem .65rem;border-radius:100px;border:1px solid}
+.y1{border-color:rgba(0,212,120,.3);color:var(--green);background:rgba(0,212,120,.07)}
+.y2{border-color:rgba(0,196,167,.3);color:var(--teal);background:rgba(0,196,167,.07)}
+.y3{border-color:rgba(245,166,35,.2);color:var(--amber);background:rgba(245,166,35,.07)}
+.y4{border-color:rgba(192,128,255,.3);color:#c080ff;background:rgba(192,128,255,.07)}
+.sub-name{font-family:'Cormorant Garamond',serif;font-size:1.1rem;font-weight:600;line-height:1.3;margin-bottom:.3rem}
+.sub-code{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--muted);letter-spacing:.06em}
+.sub-foot{display:flex;align-items:center;justify-content:space-between;margin-top:1rem;padding-top:.9rem;border-top:1px solid var(--border);font-size:.75rem;color:var(--muted)}
+.arr{width:24px;height:24px;background:rgba(0,212,120,.1);border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--green);font-size:.8rem;transition:all .2s}
+.sub-card:hover .arr{transform:translateX(3px)}
+
+/* Notes grid */
+.notes-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:1.2rem}
+.note-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.7rem;text-decoration:none;color:var(--white);display:block;transition:all .25s;position:relative;cursor:pointer}
+.note-card:hover{border-color:rgba(0,212,120,.28);transform:translateY(-3px);box-shadow:0 14px 44px rgba(0,0,0,.3)}
+.note-card.feat{background:linear-gradient(135deg,#0a2e1e,#042218);border-color:rgba(0,212,120,.22);grid-row:span 2}
+.note-card.dn:hover{border-color:rgba(245,166,35,.3)}
+.note-tag{font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;margin-bottom:.9rem;display:block}
+.tb{color:var(--teal)}.td{color:var(--amber)}
+.note-title{font-family:'Cormorant Garamond',serif;font-size:1.1rem;font-weight:600;line-height:1.35}
+.note-card.feat .note-title{font-size:1.55rem}
+.note-desc{font-size:.8rem;line-height:1.7;color:var(--muted);margin-top:.7rem}
+.note-meta{display:flex;gap:.9rem;margin-top:1.2rem;padding-top:.9rem;border-top:1px solid var(--border);font-size:.72rem;color:var(--muted);font-family:'JetBrains Mono',monospace;flex-wrap:wrap}
+.nr{color:var(--amber)}
+
+/* PDF viewer modal */
+#pdfViewer{z-index:9500}
+#pdfViewer .modal-box{max-width:92vw;width:900px;max-height:95vh;padding:1.5rem}
+#pdfViewer h2{font-size:1.2rem;margin-bottom:1rem}
+#pdfFrame{width:100%;height:75vh;border:none;border-radius:8px;background:#fff}
+.pdf-fallback{display:none;padding:2rem;text-align:center;color:var(--muted);font-size:.9rem}
+
+/* Owner toolbar */
+#ownerBar{display:none;position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);z-index:500;background:rgba(8,26,22,.97);border:1px solid rgba(255,215,0,.3);border-radius:100px;padding:.55rem .9rem;backdrop-filter:blur(20px);box-shadow:0 8px 40px rgba(0,0,0,.5);align-items:center;gap:.5rem;white-space:nowrap;animation:slideUp .4s ease}
+#ownerBar.show{display:flex}
+@keyframes slideUp{from{transform:translateX(-50%) translateY(16px);opacity:0}to{transform:translateX(-50%) translateY(0);opacity:1}}
+.bar-label{font-family:'JetBrains Mono',monospace;font-size:.62rem;letter-spacing:.1em;color:var(--gold);text-transform:uppercase;padding:0 .4rem}
+.bar-div{width:1px;height:20px;background:rgba(255,215,0,.2)}
+.tbtn{display:flex;align-items:center;gap:.35rem;font-size:.78rem;font-weight:600;padding:.42rem .9rem;border-radius:100px;border:none;cursor:pointer;transition:all .2s;font-family:'Outfit',sans-serif}
+.ta{background:rgba(0,212,120,.15);color:var(--green);border:1px solid rgba(0,212,120,.3)}
+.ta:hover{background:rgba(0,212,120,.28)}
+.tn{background:rgba(0,196,167,.15);color:var(--teal);border:1px solid rgba(0,196,167,.3)}
+.tn:hover{background:rgba(0,196,167,.28)}
+.tl{background:rgba(255,85,85,.12);color:var(--red);border:1px solid rgba(255,85,85,.25)}
+.tl:hover{background:rgba(255,85,85,.25)}
+
+/* Edit controls on cards */
+.edit-ctrl{display:none;position:absolute;top:.6rem;right:.6rem;gap:.3rem;z-index:10}
+.owner-mode .edit-ctrl{display:flex}
+.ec{width:28px;height:28px;border-radius:6px;border:none;display:flex;align-items:center;justify-content:center;font-size:.78rem;cursor:pointer;transition:all .15s}
+.ec-e{background:rgba(0,212,120,.18);color:var(--green)}
+.ec-e:hover{background:rgba(0,212,120,.35)}
+.ec-d{background:rgba(255,85,85,.18);color:var(--red)}
+.ec-d:hover{background:rgba(255,85,85,.35)}
+
+/* Toast */
+#toast{position:fixed;bottom:5.5rem;left:50%;transform:translateX(-50%);z-index:9999;background:var(--card);border:1px solid rgba(0,212,120,.35);border-radius:100px;padding:.65rem 1.4rem;font-family:'JetBrains Mono',monospace;font-size:.68rem;color:var(--green);display:none;white-space:nowrap;box-shadow:0 8px 28px rgba(0,0,0,.4)}
+#toast.show{display:block}
+
+/* Empty state */
+.empty{padding:3rem;text-align:center;color:var(--muted);font-size:.9rem;border:1px dashed var(--border);border-radius:12px}
+.empty span{display:block;font-size:2.5rem;margin-bottom:.8rem}
+
+/* Responsive */
+@media(max-width:1024px){.notes-grid{grid-template-columns:1fr 1fr}.note-card.feat{grid-row:auto;grid-column:span 2}}
+@media(max-width:768px){
+  nav{padding:.9rem 1.2rem}.nav-links{display:none}
+  section.sec{padding:3.5rem 1.2rem}.hero{padding:6rem 1.2rem 3.5rem}
+  .hero-stats{gap:1.8rem;flex-wrap:wrap;justify-content:center}
+  .sub-grid,.notes-grid{grid-template-columns:1fr}
+  .note-card.feat{grid-column:auto}
+  .search-bar{padding:1.2rem 1.2rem}
+  .field-row{grid-template-columns:1fr}
+  #ownerBar{padding:.45rem .7rem;gap:.35rem;bottom:1rem}
+  .bar-label{display:none}
+}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.fadein{opacity:0;transform:translateY(18px);transition:opacity .55s ease,transform .55s ease}
+.fadein.vis{opacity:1;transform:translateY(0)}
+
+/* Tips section */
+.tips-bg{background:var(--surface);border-top:1px solid var(--border)}
+.tips-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1.1rem;margin-top:2.5rem}
+.tip-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.6rem;transition:all .2s}
+.tip-card:hover{border-color:rgba(0,212,120,.22);transform:translateY(-2px)}
+.tip-n{font-family:'Cormorant Garamond',serif;font-size:3rem;font-weight:700;color:var(--green);opacity:.13;line-height:1}
+.tip-ico{font-size:1.7rem;margin:.4rem 0 .8rem}
+.tip-t{font-family:'Cormorant Garamond',serif;font-size:1.05rem;font-weight:600;margin-bottom:.5rem}
+.tip-p{font-size:.8rem;line-height:1.7;color:var(--muted)}
+@media(max-width:900px){.tips-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.tips-grid{grid-template-columns:1fr}}
+
+footer{position:relative;z-index:1;background:var(--surface);border-top:1px solid var(--border);padding:3.5rem 3rem 1.8rem}
+.foot-grid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:2.5rem;margin-bottom:2.5rem;padding-bottom:2rem;border-bottom:1px solid var(--border)}
+.foot-logo{font-family:'Cormorant Garamond',serif;font-size:1.4rem;font-weight:700;margin-bottom:.7rem}
+.foot-logo span{color:var(--green)}
+.foot-desc{font-size:.83rem;line-height:1.75;color:var(--muted);max-width:250px}
+.fcol-t{font-family:'JetBrains Mono',monospace;font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;color:var(--green);margin-bottom:1rem}
+.flinks{list-style:none;display:flex;flex-direction:column;gap:.55rem}
+.flinks a{font-size:.83rem;color:var(--muted);text-decoration:none;transition:color .2s}
+.flinks a:hover{color:var(--white)}
+.foot-btm{display:flex;justify-content:space-between;align-items:center;font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--muted);letter-spacing:.05em}
+@media(max-width:900px){.foot-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.foot-grid{grid-template-columns:1fr}.foot-btm{flex-direction:column;gap:.5rem;text-align:center}}
+</style>
+</head>
+<body>
+
+<!-- ════ LOGIN MODAL ════ -->
+<div class="overlay" id="loginOverlay">
+  <div class="modal-box" id="loginBox">
+    <button class="modal-close" onclick="closeOverlay('loginOverlay')">✕</button>
+    <h2>🔐 Owner Login</h2>
+    <div class="err-msg" id="loginErr">❌ Wrong username or password</div>
+    <div class="field"><label>Username</label><input id="lu" type="text" placeholder="Enter username" autocomplete="off"></div>
+    <div class="field"><label>Password</label><input id="lp" type="password" placeholder="Enter password" onkeydown="if(event.key==='Enter')doLogin()"></div>
+    <button class="btn-save" id="loginSaveBtn" onclick="doLogin()">🔓 Unlock Edit Mode</button>
+    <div class="login-hint">Default → username: <b>owner</b> &nbsp;·&nbsp; password: <b>pharma123</b></div>
+  </div>
+</div>
+
+<!-- ════ ADD/EDIT SUBJECT MODAL ════ -->
+<div class="overlay" id="subModal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeOverlay('subModal')">✕</button>
+    <h2>📚 <span id="subModalTitle">Add Subject</span></h2>
+    <input type="hidden" id="sId">
+    <div class="field-row">
+      <div class="field"><label>Icon (emoji)</label><input id="sIcon" placeholder="🧪" maxlength="4"></div>
+      <div class="field"><label>Program</label>
+        <select id="sProg"><option value="bpharm">B.Pharm</option><option value="dpharm">D.Pharm</option></select>
+      </div>
+    </div>
+    <div class="field"><label>Subject Name</label><input id="sName" placeholder="e.g. Pharmaceutical Chemistry I"></div>
+    <div class="field"><label>Code & Description</label><input id="sCode" placeholder="e.g. BP101T · Organic & Inorganic"></div>
+    <div class="field-row">
+      <div class="field"><label>Year</label>
+        <select id="sYear"><option value="y1">Year 1</option><option value="y2">Year 2</option><option value="y3">Year 3</option><option value="y4">Year 4</option></select>
+      </div>
+      <div class="field"><label>Notes Count</label><input id="sNotes" type="number" placeholder="120" min="0"></div>
+    </div>
+    <button class="btn-save" onclick="saveSubject()">💾 Save Subject</button>
+    <span class="btn-cancel-link" onclick="closeOverlay('subModal')">Cancel</span>
+  </div>
+</div>
+
+<!-- ════ ADD/EDIT NOTE MODAL ════ -->
+<div class="overlay" id="noteModal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeOverlay('noteModal')">✕</button>
+    <h2>📝 <span id="noteModalTitle">Add Note</span></h2>
+    <input type="hidden" id="nId">
+    <div class="field-row">
+      <div class="field"><label>Program</label>
+        <select id="nProg"><option value="b">B.Pharm</option><option value="d">D.Pharm</option></select>
+      </div>
+      <div class="field"><label>Subject Tag</label><input id="nTag" placeholder="e.g. Pharmacology"></div>
+    </div>
+    <div class="field"><label>Note Title</label><input id="nTitle" placeholder="e.g. Complete Pharmacology Guide"></div>
+    <div class="field"><label>Description (optional)</label><textarea id="nDesc" placeholder="Brief description..."></textarea></div>
+    <div class="field-row">
+      <div class="field"><label>Pages</label><input id="nPages" type="number" placeholder="48" min="1"></div>
+      <div class="field"><label>Rating</label><input id="nRating" placeholder="4.9" maxlength="4"></div>
+    </div>
+    <div class="field"><label>Download Count</label><input id="nDl" placeholder="e.g. 12.4k"></div>
+
+    <!-- PDF UPLOAD -->
+    <div class="field">
+      <label>Upload PDF (optional)</label>
+      <div class="pdf-drop" id="pdfDrop">
+        <input type="file" id="pdfFile" accept=".pdf" onchange="handlePDF(this)">
+        <div class="pdf-drop-icon">📄</div>
+        <div class="pdf-drop-text">
+          <strong>Click or drag a PDF here</strong>
+          Students will be able to view & download it
+        </div>
+      </div>
+      <div class="pdf-status" id="pdfStatus"></div>
+    </div>
+    <div class="field"><label>Or paste a PDF / Google Drive link</label><input id="nLink" placeholder="https://drive.google.com/..."></div>
+    <div class="field"><label>Featured?</label>
+      <select id="nFeat"><option value="0">No</option><option value="1">Yes — show large</option></select>
+    </div>
+    <button class="btn-save" onclick="saveNote()">💾 Save Note</button>
+    <span class="btn-cancel-link" onclick="closeOverlay('noteModal')">Cancel</span>
+  </div>
+</div>
+
+<!-- ════ PDF VIEWER MODAL ════ -->
+<div class="overlay" id="pdfViewer">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeOverlay('pdfViewer')">✕</button>
+    <h2 id="pdfTitle">📄 Note</h2>
+    <iframe id="pdfFrame" title="PDF Viewer"></iframe>
+    <div class="pdf-fallback" id="pdfFallback">
+      <p>Your browser cannot display this PDF inline.</p>
+      <a id="pdfDlLink" href="#" download style="color:var(--green);margin-top:.8rem;display:inline-block;font-weight:600">⬇ Download PDF</a>
+    </div>
+  </div>
+</div>
+
+<!-- ════ OWNER TOOLBAR ════ -->
+<div id="ownerBar">
+  <span class="bar-label">👑 Owner</span>
+  <div class="bar-div"></div>
+  <button class="tbtn ta" onclick="openAddSubject()">➕ Subject</button>
+  <button class="tbtn tn" onclick="openAddNote()">📝 Note</button>
+  <div class="bar-div"></div>
+  <button class="tbtn tl" onclick="logout()">🚪 Logout</button>
+</div>
+
+<!-- ════ TOAST ════ -->
+<div id="toast"></div>
+
+<!-- ════ NAV ════ -->
+<nav>
+  <a href="#" class="nav-logo"><div class="logo-pill">⚗️</div>Pharma<span>Vault</span></a>
+  <div class="nav-links">
+    <a href="#subjects" class="nav-link">Subjects</a>
+    <a href="#notes" class="nav-link">Notes</a>
+    <a href="#tips" class="nav-link">Tips</a>
+  </div>
+  <div class="nav-right">
+    <div id="ownerBadge">👑 Owner Mode</div>
+    <button class="nbtn nbtn-ghost" id="loginBtn" onclick="openOverlay('loginOverlay')">🔐 Owner Login</button>
+    <a href="#subjects" class="nbtn nbtn-green">Browse Free →</a>
+  </div>
+</nav>
+
+<!-- ════ SEARCH BAR ════ -->
+<div class="search-bar">
+  <span style="font-size:1.1rem;color:var(--muted)">🔍</span>
+  <input id="searchInput" type="text" placeholder="Search notes — e.g. Pharmacology, Pharmaceutics, Anatomy..." oninput="liveSearch(this.value)">
+  <button onclick="liveSearch(document.getElementById('searchInput').value)">Search</button>
+</div>
+
+<!-- ════ HERO ════ -->
+<section class="hero">
+  <div class="hero-tag"><span class="dot-pulse"></span>Free Pharmacy Study Hub</div>
+  <h1>Master <em>B.Pharm</em><span>&amp; D.Pharm</span></h1>
+  <p>Chapter-wise notes, PDF downloads, formula sheets and exam guides for every semester — completely free for all students.</p>
+  <div class="hero-badges">
+    <div class="hbadge hb-b">🎓 B.Pharm · 4 Years · 8 Semesters</div>
+    <div class="hbadge hb-d">💊 D.Pharm · 2 Years · 4 Semesters</div>
+    <div class="hbadge hb-f">✓ 100% Free</div>
+  </div>
+  <div class="hero-btns">
+    <a href="#subjects" class="btn-g">Explore Subjects</a>
+    <a href="#notes" class="btn-o">Latest Notes</a>
+  </div>
+  <div class="hero-stats">
+    <div><div class="st-n" id="hStatNotes">—</div><div class="st-l">Notes</div></div>
+    <div><div class="st-n" id="hStatSubs">—</div><div class="st-l">Subjects</div></div>
+    <div><div class="st-n">12</div><div class="st-l">Semesters</div></div>
+    <div><div class="st-n">35k+</div><div class="st-l">Students</div></div>
+  </div>
+</section>
+
+<!-- ════ SUBJECTS ════ -->
+<section class="sec" id="subjects">
+  <div class="sec-label">— Browse by Program</div>
+  <h2 class="sec-title">All Subjects</h2>
+  <div class="prog-tabs">
+    <button class="ptab ab" onclick="switchProg('bpharm',this)">B.Pharm</button>
+    <button class="ptab" onclick="switchProg('dpharm',this)">D.Pharm</button>
+  </div>
+  <div class="prog-cont active" id="bpharm"><div class="sub-grid" id="bGrid"></div></div>
+  <div class="prog-cont" id="dpharm"><div class="sub-grid" id="dGrid"></div></div>
+</section>
+
+<!-- ════ NOTES ════ -->
+<section class="sec" id="notes" style="background:var(--surface);border-top:1px solid var(--border)">
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:2rem">
+    <div><div class="sec-label">— Study Material</div><h2 class="sec-title">Top-Rated Notes</h2></div>
+  </div>
+  <div class="notes-grid" id="notesGrid"></div>
+</section>
+
+<!-- ════ TIPS ════ -->
+<section class="sec tips-bg" id="tips">
+  <div class="sec-label">— Exam Strategy</div>
+  <h2 class="sec-title">How to Excel in<br><span style="font-style:italic;color:var(--green)">Pharmacy Exams</span></h2>
+  <div class="tips-grid">
+    <div class="tip-card fadein"><div class="tip-n">01</div><div class="tip-ico">🗂️</div><div class="tip-t">Semester-wise Notes</div><p class="tip-p">Organize each subject semester by semester. Use PharmaVault notes and annotate for maximum retention.</p></div>
+    <div class="tip-card fadein"><div class="tip-n">02</div><div class="tip-ico">💊</div><div class="tip-t">Drug Tables & Mnemonics</div><p class="tip-p">Build classification tables for pharmacology. Use mnemonics for side effects and contraindications.</p></div>
+    <div class="tip-card fadein"><div class="tip-n">03</div><div class="tip-ico">🔄</div><div class="tip-t">Spaced Repetition</div><p class="tip-p">Revise at 1-day, 3-day, 1-week, 1-month intervals — especially effective for Chemistry and Pharmacology.</p></div>
+    <div class="tip-card fadein"><div class="tip-n">04</div><div class="tip-ico">📝</div><div class="tip-t">Daily MCQ Practice</div><p class="tip-p">Solve 20–30 GPAT/NIPER-style MCQs daily. Each chapter has a mapped question bank.</p></div>
+  </div>
+</section>
+
+<!-- ════ FOOTER ════ -->
+<footer>
+  <div class="foot-grid">
+    <div>
+      <div class="foot-logo">Pharma<span>Vault</span></div>
+      <p class="foot-desc">India's dedicated pharmacy education platform. Free, accurate, curriculum-aligned notes for B.Pharm and D.Pharm students.</p>
+    </div>
+    <div><div class="fcol-t">B.Pharm</div>
+      <ul class="flinks"><li><a href="#">Year 1</a></li><li><a href="#">Year 2</a></li><li><a href="#">Year 3</a></li><li><a href="#">Year 4</a></li><li><a href="#">GPAT Prep</a></li></ul>
+    </div>
+    <div><div class="fcol-t">D.Pharm</div>
+      <ul class="flinks"><li><a href="#">Year 1</a></li><li><a href="#">Year 2</a></li><li><a href="#">MCQ Bank</a></li><li><a href="#">Lateral Entry</a></li></ul>
+    </div>
+    <div><div class="fcol-t">Platform</div>
+      <ul class="flinks"><li><a href="#">About</a></li><li><a href="#">For Colleges</a></li><li><a href="#">Blog</a></li><li><a href="#">Contact</a></li></ul>
+    </div>
+  </div>
+  <div class="foot-btm"><span>© 2025 PharmaVault. All rights reserved.</span><span>Made for pharmacy students across India 🇮🇳</span></div>
+</footer>
+
+<script>
+// ══════════════════════════════════════
+// CREDENTIALS  ← change these!
+// ══════════════════════════════════════
+const OWNER = { user:'owner', pass:'pharma123' };
+
+// ══════════════════════════════════════
+// DEFAULT DATA
+// ══════════════════════════════════════
+const DEFAULT_SUBS = {
+  bpharm:[
+    {id:'b1',icon:'🧪',name:'Pharmaceutical Chemistry I',code:'BP101T · Organic & Inorganic',year:'y1',notes:120},
+    {id:'b2',icon:'🌿',name:'Pharmaceutics I',code:'BP102T · Physical Pharmacy',year:'y1',notes:95},
+    {id:'b3',icon:'🌱',name:'Pharmacognosy I',code:'BP103T · Natural Drug Sources',year:'y1',notes:88},
+    {id:'b4',icon:'🧬',name:'Anatomy, Physiology & Health Education',code:'BP104T · Human Body Systems',year:'y1',notes:140},
+    {id:'b5',icon:'⚗️',name:'Pharmaceutical Chemistry II',code:'BP201T · Organic Medicinal Chemistry',year:'y2',notes:105},
+    {id:'b6',icon:'💉',name:'Pharmacology I',code:'BP301T · Drug Action Mechanisms',year:'y2',notes:130},
+    {id:'b7',icon:'🔬',name:'Microbiology',code:'BP302T · Sterilization & Immunology',year:'y2',notes:92},
+    {id:'b8',icon:'🌿',name:'Pharmacognosy II',code:'BP303T · Secondary Metabolites',year:'y2',notes:78},
+    {id:'b9',icon:'🧫',name:'Pharmacology II',code:'BP401T · CNS & CVS Drugs',year:'y3',notes:118},
+    {id:'b10',icon:'🏭',name:'Industrial Pharmacy',code:'BP501T · Dosage Form Design',year:'y3',notes:100},
+    {id:'b11',icon:'⚖️',name:'Pharmaceutical Jurisprudence',code:'BP502T · Drug Laws & Ethics',year:'y3',notes:65},
+    {id:'b12',icon:'📊',name:'Biopharmaceutics & Pharmacokinetics',code:'BP601T · ADME Principles',year:'y4',notes:112},
+    {id:'b13',icon:'🏥',name:'Clinical Pharmacy',code:'BP701T · Patient Care',year:'y4',notes:95},
+    {id:'b14',icon:'💊',name:'Novel Drug Delivery Systems',code:'BP702T · Nanoparticles & Liposomes',year:'y4',notes:85},
+    {id:'b15',icon:'🔭',name:'Pharmaceutical Biotechnology',code:'BP801T · Recombinant DNA',year:'y4',notes:72},
+    {id:'b16',icon:'📈',name:'Pharmacy Practice & Management',code:'BP802T · Pharmacoeconomics',year:'y4',notes:68},
+  ],
+  dpharm:[
+    {id:'d1',icon:'💊',name:'Pharmaceutics I',code:'D.Pharm · Dispensing & Dosage',year:'y1',notes:85},
+    {id:'d2',icon:'🧪',name:'Pharmaceutical Chemistry I',code:'D.Pharm · Inorganic Chemistry',year:'y1',notes:72},
+    {id:'d3',icon:'🌿',name:'Pharmacognosy',code:'D.Pharm · Crude Drugs & Plants',year:'y1',notes:68},
+    {id:'d4',icon:'🧬',name:'Biochemistry & Clinical Pathology',code:'D.Pharm · Metabolic Processes',year:'y1',notes:90},
+    {id:'d5',icon:'🏥',name:'Human Anatomy & Physiology',code:'D.Pharm · Body Systems',year:'y1',notes:95},
+    {id:'d6',icon:'🏭',name:'Pharmaceutics II',code:'D.Pharm · Hospital Pharmacy',year:'y2',notes:80},
+    {id:'d7',icon:'💉',name:'Pharmacology & Toxicology',code:'D.Pharm · Drug Effects & Poisoning',year:'y2',notes:110},
+    {id:'d8',icon:'⚗️',name:'Pharmaceutical Chemistry II',code:'D.Pharm · Organic Drug Synthesis',year:'y2',notes:76},
+    {id:'d9',icon:'⚖️',name:'Drug Store & Business Management',code:'D.Pharm · Pharmacy Practice',year:'y2',notes:58},
+    {id:'d10',icon:'🔬',name:'Hospital & Clinical Pharmacy',code:'D.Pharm · Drug Information',year:'y2',notes:65},
+  ]
+};
+
+const DEFAULT_NOTES = [
+  {id:'n1',prog:'b',tag:'🔥 Most Downloaded · B.Pharm · Pharmacology',title:'Complete Pharmacology Master Guide — CNS, CVS, ANS & Chemotherapy',desc:'All drug classes, mechanisms, side effects and GPAT MCQs. Color-coded tables and mnemonics included.',pages:72,rating:'4.9',dl:'18.2k',feat:true,pdf:'',link:''},
+  {id:'n2',prog:'b',tag:'B.Pharm · Pharm. Chemistry',title:'Medicinal Chemistry Reaction Mechanisms',desc:'',pages:28,rating:'4.8',dl:'9.4k',feat:false,pdf:'',link:''},
+  {id:'n3',prog:'d',tag:'D.Pharm · Pharmacology',title:'Drug Classification & Toxicology Quick Reference',desc:'',pages:20,rating:'4.7',dl:'7.1k',feat:false,pdf:'',link:''},
+  {id:'n4',prog:'d',tag:'🔥 D.Pharm · Pharmaceutics',title:'Dispensing & Hospital Pharmacy Complete Notes',desc:'Dispensing techniques, prescription reading, dosage calculations for D.Pharm Year 2.',pages:45,rating:'4.9',dl:'11.5k',feat:false,pdf:'',link:''},
+  {id:'n5',prog:'b',tag:'B.Pharm · Biopharmaceutics',title:'ADME & Pharmacokinetics Formula Sheet',desc:'',pages:14,rating:'4.8',dl:'8.3k',feat:false,pdf:'',link:''},
+];
+
+// ══════════════════════════════════════
+// STATE  (uses localStorage for persistence)
+// ══════════════════════════════════════
+function loadState(){
+  try{
+    return {
+      subs: JSON.parse(localStorage.getItem('pv_subs')) || JSON.parse(JSON.stringify(DEFAULT_SUBS)),
+      notes: JSON.parse(localStorage.getItem('pv_notes')) || JSON.parse(JSON.stringify(DEFAULT_NOTES))
+    };
+  }catch(e){
+    return { subs:JSON.parse(JSON.stringify(DEFAULT_SUBS)), notes:JSON.parse(JSON.stringify(DEFAULT_NOTES)) };
+  }
+}
+function saveState(){
+  try{
+    localStorage.setItem('pv_subs', JSON.stringify(state.subs));
+    localStorage.setItem('pv_notes', JSON.stringify(state.notes));
+  }catch(e){
+    // localStorage full (PDF base64 too large) — store without PDFs
+    const notesNoPDF = state.notes.map(n=>({...n,pdf:''}));
+    try{ localStorage.setItem('pv_notes', JSON.stringify(notesNoPDF)); }catch(e2){}
+  }
+}
+
+let state = loadState();
+let isOwner = false;
+let editSubId = null, editSubProg = null, editNoteId = null;
+let pendingPDF = ''; // base64 of uploaded PDF
+
+// ══════════════════════════════════════
+// RENDER SUBJECTS
+// ══════════════════════════════════════
+function renderSubs(){
+  ['bpharm','dpharm'].forEach(prog=>{
+    const grid = document.getElementById(prog==='bpharm'?'bGrid':'dGrid');
+    const arr = state.subs[prog];
+    if(!arr.length){ grid.innerHTML='<div class="empty"><span>📭</span>No subjects yet. Owner can add some.</div>'; return; }
+    const yLabels={y1:'Year 1',y2:'Year 2',y3:'Year 3',y4:'Year 4'};
+    grid.innerHTML = arr.map(s=>`
+      <div class="sub-card ${prog==='dpharm'?'dc':''}" id="sc-${s.id}">
+        ${isOwner?`<div class="edit-ctrl">
+          <button class="ec ec-e" title="Edit" onclick="openEditSub('${s.id}','${prog}',event)">✏️</button>
+          <button class="ec ec-d" title="Delete" onclick="delSub('${s.id}','${prog}',event)">🗑️</button>
+        </div>`:''}
+        <div class="sub-top">
+          <div class="sub-icon">${s.icon}</div>
+          <span class="yr-tag ${s.year}">${yLabels[s.year]||'Year 1'}</span>
+        </div>
+        <div class="sub-name">${s.name}</div>
+        <div class="sub-code">${s.code}</div>
+        <div class="sub-foot">
+          <span>📄 ${s.notes} notes</span>
+          <div class="arr" style="${prog==='dpharm'?'color:var(--amber)':''}">→</div>
+        </div>
+      </div>`).join('');
+  });
+  updateStats();
+}
+
+// ══════════════════════════════════════
+// RENDER NOTES
+// ══════════════════════════════════════
+function renderNotes(list){
+  const grid = document.getElementById('notesGrid');
+  const arr = list || state.notes;
+  if(!arr.length){ grid.innerHTML='<div class="empty" style="grid-column:1/-1"><span>📭</span>No notes yet. Owner can add some.</div>'; return; }
+  grid.innerHTML = arr.map(n=>`
+    <div class="note-card ${n.feat?'feat':''} ${n.prog==='d'?'dn':''}" id="nc-${n.id}" onclick="openNote('${n.id}')">
+      ${isOwner?`<div class="edit-ctrl">
+        <button class="ec ec-e" title="Edit" onclick="openEditNote('${n.id}',event)">✏️</button>
+        <button class="ec ec-d" title="Delete" onclick="delNote('${n.id}',event)">🗑️</button>
+      </div>`:''}
+      <span class="note-tag ${n.prog==='d'?'td':'tb'}">${n.tag}</span>
+      <div class="note-title">${n.title}</div>
+      ${n.desc?`<p class="note-desc">${n.desc}</p>`:''}
+      <div class="note-meta">
+        <span>📄 ${n.pages} pages</span>
+        <span class="nr">★ ${n.rating}</span>
+        <span>↓ ${n.dl}</span>
+        ${(n.pdf||n.link)?'<span style="color:var(--green)">📥 PDF Available</span>':''}
+      </div>
+    </div>`).join('');
+}
+
+function updateStats(){
+  const total = state.subs.bpharm.length + state.subs.dpharm.length;
+  document.getElementById('hStatSubs').textContent = total;
+  document.getElementById('hStatNotes').textContent = state.notes.length + '+';
+}
+
+// ══════════════════════════════════════
+// OPEN NOTE (PDF viewer)
+// ══════════════════════════════════════
+function openNote(id){
+  const n = state.notes.find(x=>x.id===id);
+  if(!n) return;
+  const src = n.pdf || n.link;
+  if(!src){ toast('ℹ️ No PDF attached to this note yet'); return; }
+  document.getElementById('pdfTitle').textContent = '📄 ' + n.title;
+  const frame = document.getElementById('pdfFrame');
+  const fallback = document.getElementById('pdfFallback');
+  frame.style.display='block'; fallback.style.display='none';
+  frame.src = src;
+  frame.onerror = ()=>{ frame.style.display='none'; fallback.style.display='block'; document.getElementById('pdfDlLink').href=src; };
+  openOverlay('pdfViewer');
+}
+
+// ══════════════════════════════════════
+// SEARCH
+// ══════════════════════════════════════
+function liveSearch(q){
+  q = q.trim().toLowerCase();
+  if(!q){ renderNotes(); return; }
+  const filtered = state.notes.filter(n=> n.title.toLowerCase().includes(q) || n.tag.toLowerCase().includes(q) || n.desc.toLowerCase().includes(q));
+  renderNotes(filtered);
+  // Also filter subjects
+  ['bpharm','dpharm'].forEach(prog=>{
+    const filtered2 = state.subs[prog].filter(s=> s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q));
+    const yLabels={y1:'Year 1',y2:'Year 2',y3:'Year 3',y4:'Year 4'};
+    const grid = document.getElementById(prog==='bpharm'?'bGrid':'dGrid');
+    if(!filtered2.length){ grid.innerHTML='<div class="empty"><span>🔍</span>No subjects match your search.</div>'; return; }
+    grid.innerHTML = filtered2.map(s=>`
+      <div class="sub-card ${prog==='dpharm'?'dc':''}" id="sc-${s.id}">
+        <div class="sub-top"><div class="sub-icon">${s.icon}</div><span class="yr-tag ${s.year}">${yLabels[s.year]}</span></div>
+        <div class="sub-name">${s.name}</div><div class="sub-code">${s.code}</div>
+        <div class="sub-foot"><span>📄 ${s.notes} notes</span><div class="arr">→</div></div>
+      </div>`).join('');
+  });
+}
+
+// ══════════════════════════════════════
+// AUTH
+// ══════════════════════════════════════
+function doLogin(){
+  const u=document.getElementById('lu').value.trim();
+  const p=document.getElementById('lp').value;
+  const err=document.getElementById('loginErr');
+  if(u===OWNER.user && p===OWNER.pass){
+    isOwner=true;
+    closeOverlay('loginOverlay');
+    document.body.classList.add('owner-mode');
+    document.getElementById('ownerBar').classList.add('show');
+    document.getElementById('ownerBadge').classList.add('show');
+    document.getElementById('loginBtn').style.display='none';
+    renderSubs(); renderNotes();
+    toast('👑 Owner Mode — all edit controls unlocked!');
+  } else {
+    err.classList.add('show');
+    document.getElementById('lp').value='';
+    setTimeout(()=>err.classList.remove('show'),3000);
+  }
+}
+
+function logout(){
+  isOwner=false;
+  document.body.classList.remove('owner-mode');
+  document.getElementById('ownerBar').classList.remove('show');
+  document.getElementById('ownerBadge').classList.remove('show');
+  document.getElementById('loginBtn').style.display='';
+  renderSubs(); renderNotes();
+  toast('🔒 Logged out');
+}
+
+// ══════════════════════════════════════
+// OVERLAYS
+// ══════════════════════════════════════
+function openOverlay(id){ document.getElementById(id).classList.add('show'); }
+function closeOverlay(id){ document.getElementById(id).classList.remove('show'); }
+document.querySelectorAll('.overlay').forEach(ov=>{
+  ov.addEventListener('click',e=>{ if(e.target===ov) closeOverlay(ov.id); });
+});
+
+// ══════════════════════════════════════
+// SUBJECT CRUD
+// ══════════════════════════════════════
+function openAddSubject(){
+  editSubId=null; editSubProg=null;
+  document.getElementById('subModalTitle').textContent='Add Subject';
+  document.getElementById('sId').value='';
+  ['sIcon','sName','sCode'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('sProg').value='bpharm';
+  document.getElementById('sYear').value='y1';
+  document.getElementById('sNotes').value='';
+  openOverlay('subModal');
+}
+
+function openEditSub(id,prog,e){
+  e && e.stopPropagation();
+  editSubId=id; editSubProg=prog;
+  const s=state.subs[prog].find(x=>x.id===id); if(!s) return;
+  document.getElementById('subModalTitle').textContent='Edit Subject';
+  document.getElementById('sId').value=id;
+  document.getElementById('sIcon').value=s.icon;
+  document.getElementById('sProg').value=prog;
+  document.getElementById('sName').value=s.name;
+  document.getElementById('sCode').value=s.code;
+  document.getElementById('sYear').value=s.year;
+  document.getElementById('sNotes').value=s.notes;
+  openOverlay('subModal');
+}
+
+function saveSubject(){
+  const prog=document.getElementById('sProg').value;
+  const name=document.getElementById('sName').value.trim();
+  if(!name){alert('Subject name is required.');return;}
+  const data={
+    icon:document.getElementById('sIcon').value||'📚',
+    name,
+    code:document.getElementById('sCode').value.trim(),
+    year:document.getElementById('sYear').value,
+    notes:parseInt(document.getElementById('sNotes').value)||0,
+  };
+  if(editSubId){
+    // remove from old prog
+    ['bpharm','dpharm'].forEach(p=>{ state.subs[p]=state.subs[p].filter(s=>s.id!==editSubId); });
+    data.id=editSubId;
+  } else { data.id='s'+Date.now(); }
+  state.subs[prog].push(data);
+  saveState(); closeOverlay('subModal'); renderSubs();
+  switchProg(prog, document.querySelector(prog==='bpharm'?'.ptab:first-child':'.ptab:last-child'));
+  toast(editSubId?'✅ Subject updated':'✅ Subject added');
+  editSubId=null;
+}
+
+function delSub(id,prog,e){
+  e && e.stopPropagation();
+  if(!confirm('Delete this subject?')) return;
+  state.subs[prog]=state.subs[prog].filter(s=>s.id!==id);
+  saveState(); renderSubs();
+  toast('🗑️ Subject deleted');
+}
+
+// ══════════════════════════════════════
+// NOTE CRUD
+// ══════════════════════════════════════
+function openAddNote(){
+  editNoteId=null; pendingPDF='';
+  document.getElementById('noteModalTitle').textContent='Add Note';
+  document.getElementById('nId').value='';
+  ['nTag','nTitle','nDesc','nPages','nRating','nDl','nLink'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('nProg').value='b';
+  document.getElementById('nFeat').value='0';
+  document.getElementById('pdfFile').value='';
+  document.getElementById('pdfStatus').className='pdf-status';
+  document.getElementById('pdfStatus').textContent='';
+  openOverlay('noteModal');
+}
+
+function openEditNote(id,e){
+  e && e.stopPropagation();
+  editNoteId=id; pendingPDF='';
+  const n=state.notes.find(x=>x.id===id); if(!n) return;
+  document.getElementById('noteModalTitle').textContent='Edit Note';
+  document.getElementById('nId').value=id;
+  document.getElementById('nProg').value=n.prog;
+  document.getElementById('nTag').value=n.tag;
+  document.getElementById('nTitle').value=n.title;
+  document.getElementById('nDesc').value=n.desc;
+  document.getElementById('nPages').value=n.pages;
+  document.getElementById('nRating').value=n.rating;
+  document.getElementById('nDl').value=n.dl;
+  document.getElementById('nLink').value=n.link||'';
+  document.getElementById('nFeat').value=n.feat?'1':'0';
+  document.getElementById('pdfFile').value='';
+  const ps=document.getElementById('pdfStatus');
+  if(n.pdf){ ps.className='pdf-status ok'; ps.textContent='✅ PDF already uploaded — upload a new one to replace'; }
+  else { ps.className='pdf-status'; ps.textContent=''; }
+  openOverlay('noteModal');
+}
+
+function handlePDF(input){
+  const file=input.files[0];
+  if(!file) return;
+  const ps=document.getElementById('pdfStatus');
+  if(file.type!=='application/pdf'){ ps.className='pdf-status err'; ps.textContent='❌ Please select a PDF file'; return; }
+  if(file.size>15*1024*1024){ ps.className='pdf-status err'; ps.textContent='❌ PDF too large (max 15 MB)'; return; }
+  ps.className='pdf-status ok'; ps.textContent='⏳ Loading PDF...';
+  const reader=new FileReader();
+  reader.onload=e=>{ pendingPDF=e.target.result; ps.textContent=`✅ "${file.name}" ready (${(file.size/1024).toFixed(0)} KB)`; };
+  reader.onerror=()=>{ ps.className='pdf-status err'; ps.textContent='❌ Failed to read PDF'; };
+  reader.readAsDataURL(file);
+}
+
+function saveNote(){
+  const title=document.getElementById('nTitle').value.trim();
+  if(!title){alert('Note title is required.');return;}
+  const data={
+    prog:document.getElementById('nProg').value,
+    tag:document.getElementById('nTag').value.trim()||'General',
+    title,
+    desc:document.getElementById('nDesc').value.trim(),
+    pages:parseInt(document.getElementById('nPages').value)||1,
+    rating:document.getElementById('nRating').value||'5.0',
+    dl:document.getElementById('nDl').value||'0',
+    link:document.getElementById('nLink').value.trim(),
+    feat:document.getElementById('nFeat').value==='1',
+    pdf: pendingPDF || (editNoteId ? (state.notes.find(n=>n.id===editNoteId)||{}).pdf||'' : ''),
+  };
+  if(editNoteId){
+    const idx=state.notes.findIndex(n=>n.id===editNoteId);
+    if(idx>-1){ data.id=editNoteId; state.notes[idx]=data; }
+  } else { data.id='n'+Date.now(); state.notes.push(data); }
+  saveState(); closeOverlay('noteModal'); renderNotes();
+  toast(editNoteId?'✅ Note updated':'✅ Note added');
+  editNoteId=null; pendingPDF='';
+}
+
+function delNote(id,e){
+  e && e.stopPropagation();
+  if(!confirm('Delete this note?')) return;
+  state.notes=state.notes.filter(n=>n.id!==id);
+  saveState(); renderNotes();
+  toast('🗑️ Note deleted');
+}
+
+// ══════════════════════════════════════
+// UI HELPERS
+// ══════════════════════════════════════
+function switchProg(prog,btn){
+  document.querySelectorAll('.prog-cont').forEach(c=>c.classList.remove('active'));
+  document.querySelectorAll('.ptab').forEach(b=>b.classList.remove('ab','ad'));
+  document.getElementById(prog).classList.add('active');
+  if(btn) btn.classList.add(prog==='bpharm'?'ab':'ad');
+}
+
+let toastT;
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastT);
+  toastT=setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+// Scroll reveal
+const obs=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{ if(e.isIntersecting) e.target.classList.add('vis'); });
+},{threshold:.1});
+document.querySelectorAll('.fadein').forEach(el=>obs.observe(el));
+
+// Smooth scroll
+document.querySelectorAll('a[href^="#"]').forEach(a=>{
+  a.addEventListener('click',e=>{
+    const t=document.querySelector(a.getAttribute('href'));
+    if(t){ e.preventDefault(); t.scrollIntoView({behavior:'smooth'}); }
+  });
+});
+
+// Drag highlight on PDF drop
+const drop=document.getElementById('pdfDrop');
+if(drop){
+  drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag')});
+  drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));
+  drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');const f=e.dataTransfer.files[0];if(f){const inp=document.getElementById('pdfFile');const dt=new DataTransfer();dt.items.add(f);inp.files=dt.files;handlePDF(inp);}});
+}
+
+// ── INIT ──
+renderSubs();
+renderNotes();
+</script>
+</body>
+</html>
